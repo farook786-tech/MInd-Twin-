@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'backend_api_service.dart';
 import 'token_service.dart';
@@ -40,10 +41,27 @@ class GeminiService {
       final baseUrl =
           await _apiService.resolveBaseUrl() ?? 'http://localhost:5000';
 
-      final response = await http
+      Future<Map<String, String>> buildHeaders({bool forceFirebase = false}) async {
+        if (!forceFirebase) {
+          final backendHeaders = TokenService().getAuthHeaders();
+          if (backendHeaders.containsKey('Authorization')) {
+            return backendHeaders;
+          }
+        }
+        final fbToken = await FirebaseAuth.instance.currentUser?.getIdToken(forceFirebase);
+        if (fbToken != null && fbToken.isNotEmpty) {
+          return {
+            'Authorization': 'Bearer $fbToken',
+            'Content-Type': 'application/json',
+          };
+        }
+        return {'Content-Type': 'application/json'};
+      }
+
+      var response = await http
           .post(
             Uri.parse('$baseUrl/api/gemini/chat'),
-            headers: TokenService().getAuthHeaders(),
+            headers: await buildHeaders(),
             body: jsonEncode({
               'prompt': userPrompt,
               'systemPrompt': systemPrompt,
@@ -51,6 +69,20 @@ class GeminiService {
             }),
           )
           .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 401 && FirebaseAuth.instance.currentUser != null) {
+        response = await http
+            .post(
+              Uri.parse('$baseUrl/api/gemini/chat'),
+              headers: await buildHeaders(forceFirebase: true),
+              body: jsonEncode({
+                'prompt': userPrompt,
+                'systemPrompt': systemPrompt,
+                'history': history ?? [],
+              }),
+            )
+            .timeout(const Duration(seconds: 20));
+      }
 
       statusCode = response.statusCode;
       if (response.statusCode >= 200 && response.statusCode < 300) {
