@@ -12,6 +12,7 @@ import '../../models/patient.dart';
 import '../../services/auth_service.dart';
 import '../../services/ml_analysis_service.dart' show MLAnalysisService, MentalHealthAnalysis;
 import 'appointments_screen.dart';
+import 'patient_medications_screen.dart';
 import 'session_notes_screen.dart';
 import 'treatment_plan_screen.dart';
 import 'therapist_ai_chat_screen.dart';
@@ -610,6 +611,22 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => AppointmentsScreen(
+                      patientId: widget.patient.id,
+                      patientName: widget.patient.name,
+                    ),
+                  ),
+                );
+              },
+            ),
+            _buildActionCard(
+              'Medications',
+              Icons.medication_rounded,
+              AppTheme.safeGreen,
+              () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PatientMedicationsScreen(
                       patientId: widget.patient.id,
                       patientName: widget.patient.name,
                     ),

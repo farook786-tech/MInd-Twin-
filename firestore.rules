@@ -39,6 +39,17 @@ service cloud.firestore {
         && exists(userPath(patientId))
         && get(userPath(patientId)).data.get('therapistId', null) == uid();
     }
+    // Caller is an active, patient-consented caregiver for patientId.
+    function caregiverLinkPath(patientId) {
+      return /databases/$(database)/documents/caregiver_links/$(patientId + '_' + uid());
+    }
+    function isConsentedCaregiver(patientId, permKey) {
+      return signedIn()
+        && patientId is string
+        && exists(caregiverLinkPath(patientId))
+        && get(caregiverLinkPath(patientId)).data.status == 'active'
+        && get(caregiverLinkPath(patientId)).data.get('consent', {}).get(permKey, false) == true;
+    }
     function changedKeys() {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
@@ -152,6 +163,7 @@ service cloud.firestore {
       allow read: if signedIn() && (
         uid() == userId
         || (isTherapist() && resource.data.therapistId == uid())
+        || isConsentedCaregiver(userId, 'shareWellnessStatus')
       );
 
       // Owner may create a bare profile (server fields are added by callables).
@@ -384,17 +396,23 @@ service cloud.firestore {
     // -------------------------------------------------------- journal_entries
     function journalFields() {
       return ['patientId', 'therapistId', 'source', 'text', 'transcript', 'durationSeconds',
-              'hasAudio', 'audioUploaded', 'createdAt', 'clientCreatedAt'];
+              'hasAudio', 'audioUploaded', 'situation', 'distortion', 'reframedThought',
+              'intensityBefore', 'intensityAfter', 'createdAt', 'clientCreatedAt'];
     }
     match /journal_entries/{entryId} {
       allow read: if canReadPatientDoc();
       allow create: if isOwnPatientStamp(request.resource.data)
         && request.resource.data.keys().hasOnly(journalFields())
         && request.resource.data.keys().hasAll(['patientId', 'therapistId', 'source', 'text', 'createdAt'])
-        && request.resource.data.source == 'voice_journal'
+        && request.resource.data.source in ['voice_journal', 'cbt_reframe']
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 10000
         && optString(request.resource.data, 'transcript', 10000)
+        && optString(request.resource.data, 'situation', 2000)
+        && optString(request.resource.data, 'distortion', 200)
+        && optString(request.resource.data, 'reframedThought', 4000)
+        && optNumberIn(request.resource.data, 'intensityBefore', 1, 10)
+        && optNumberIn(request.resource.data, 'intensityAfter', 1, 10)
         && optNumberIn(request.resource.data, 'durationSeconds', 0, 86400)
         && optBool(request.resource.data, 'hasAudio')
         && optBool(request.resource.data, 'audioUploaded')
@@ -465,7 +483,8 @@ service cloud.firestore {
 
     // ---------------------------------------------------------- crisis_events
     match /crisis_events/{eventId} {
-      allow read: if canReadPatientDoc();
+      allow read: if canReadPatientDoc()
+        || isConsentedCaregiver(resource.data.patientId, 'shareCrisisAlerts');
 
       // Patients raise sos / checkin_crisis / chat_crisis, and phq9_severe /
       // cssrs_high only under the id assessment_<assessmentId>, for themselves.
@@ -646,28 +665,35 @@ service cloud.firestore {
           && validNewAppointment(request.resource.data));
 
       allow update: if
-        // Patient may only cancel their own requested/scheduled appointment.
+        // Patient may cancel their own requested/scheduled appointment, or update callStatus.
         (isPatient()
           && resource.data.patientId == uid()
           && resource.data.status in ['requested', 'scheduled']
-          && request.resource.data.status == 'cancelled'
-          && changedKeys().hasOnly(['status', 'updatedAt', 'cancelledBy'])
-          && request.resource.data.cancelledBy == uid()
-          && request.resource.data.updatedAt == request.time)
-        // Therapist of that patient: status / scheduledAt / notes only.
+          && ((request.resource.data.status == 'cancelled'
+               && changedKeys().hasOnly(['status', 'updatedAt', 'cancelledBy'])
+               && request.resource.data.cancelledBy == uid()
+               && request.resource.data.updatedAt == request.time)
+              || (resource.data.status == 'scheduled'
+                  && changedKeys().hasOnly(['callStatus', 'callUpdatedAt'])
+                  && request.resource.data.callStatus in ['waiting', 'active', 'ended']
+                  && request.resource.data.callUpdatedAt == request.time)))
+        // Therapist of that patient: status / scheduledAt / notes / callStatus.
         // meetingUrl is never client-writable (set by onAppointmentWritten).
         || (isTherapist()
           && resource.data.therapistId == uid()
           && isTherapistOf(resource.data.patientId)
-          && changedKeys().hasOnly(['status', 'scheduledAt', 'notes', 'updatedAt', 'cancelledBy'])
-          && therapistTransitionOk(resource.data.status, request.resource.data.status)
-          && (request.resource.data.status != 'scheduled' || request.resource.data.scheduledAt is timestamp)
-          && (!('cancelledBy' in changedKeys())
-              || (request.resource.data.status == 'cancelled' && request.resource.data.cancelledBy == uid()))
-          && (request.resource.data.status != 'cancelled' || resource.data.status == 'cancelled'
-              || request.resource.data.get('cancelledBy', null) == uid())
-          && optString(request.resource.data, 'notes', 4000)
-          && request.resource.data.updatedAt == request.time);
+          && ((changedKeys().hasOnly(['callStatus', 'callUpdatedAt'])
+               && request.resource.data.callStatus in ['waiting', 'active', 'ended']
+               && request.resource.data.callUpdatedAt == request.time)
+              || (changedKeys().hasOnly(['status', 'scheduledAt', 'notes', 'updatedAt', 'cancelledBy'])
+                  && therapistTransitionOk(resource.data.status, request.resource.data.status)
+                  && (request.resource.data.status != 'scheduled' || request.resource.data.scheduledAt is timestamp)
+                  && (!('cancelledBy' in changedKeys())
+                      || (request.resource.data.status == 'cancelled' && request.resource.data.cancelledBy == uid()))
+                  && (request.resource.data.status != 'cancelled' || resource.data.status == 'cancelled'
+                      || request.resource.data.get('cancelledBy', null) == uid())
+                  && optString(request.resource.data, 'notes', 4000)
+                  && request.resource.data.updatedAt == request.time)));
 
       allow delete: if false;
 
@@ -689,6 +715,85 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // ------------------------------------------------------------- medications
+    match /medications/{medId} {
+      allow read: if canReadPatientDoc()
+        || isConsentedCaregiver(resource.data.patientId, 'shareMedications');
+      allow create: if (
+        isOwnPatientStamp(request.resource.data)
+        || (isTherapist() && isTherapistOf(request.resource.data.patientId)
+            && request.resource.data.therapistId == uid())
+      )
+        && request.resource.data.keys().hasAll(['patientId', 'name', 'dosage', 'schedule', 'active', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.dosage is string && request.resource.data.dosage.size() <= 80
+        && request.resource.data.schedule is string && request.resource.data.schedule.size() <= 80
+        && request.resource.data.active is bool
+        && request.resource.data.createdAt == request.time;
+      allow update: if (
+        (isPatient() && resource.data.patientId == uid())
+        || isTherapistOf(resource.data.patientId)
+      )
+        && changedKeys().hasOnly(['name', 'dosage', 'schedule', 'instructions', 'active', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isPatient() && resource.data.patientId == uid();
+    }
+
+    // --------------------------------------------------------- medication_logs
+    match /medication_logs/{logId} {
+      allow read: if canReadPatientDoc()
+        || isConsentedCaregiver(resource.data.patientId, 'shareMedications');
+      allow create: if isOwnPatientStamp(request.resource.data)
+        && request.resource.data.keys().hasAll(['patientId', 'medicationId', 'medicationName', 'status', 'dateKey', 'loggedAt'])
+        && request.resource.data.status in ['taken', 'skipped']
+        && request.resource.data.loggedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --------------------------------------------------------- caregiver_links
+    // Active doc id MUST be <patientId>_<caregiverUid> so O(1) get() rules
+    // (isConsentedCaregiver) can verify consent on crisis_events / users / meds.
+    match /caregiver_links/{linkId} {
+      allow read: if signedIn() && (
+        resource.data.patientId == uid()
+        || resource.data.get('caregiverUid', '') == uid()
+        || (request.auth.token.email != null
+            && resource.data.get('caregiverEmail', '') == request.auth.token.email)
+      );
+      allow create: if signedIn() && (
+        // Patient creates a pending invite.
+        (isPatient()
+          && request.resource.data.patientId == uid()
+          && request.resource.data.keys().hasAll(['patientId', 'patientName', 'caregiverEmail', 'status', 'consent', 'createdAt'])
+          && request.resource.data.status == 'pending'
+          && request.resource.data.consent is map
+          && request.resource.data.createdAt == request.time)
+        // Caregiver accepts a pending invite by creating <patientId>_<uid()>.
+        || (request.auth.token.email != null
+          && request.resource.data.caregiverUid == uid()
+          && request.resource.data.status == 'active'
+          && request.resource.data.pendingLinkId is string
+          && linkId == request.resource.data.patientId + '_' + uid()
+          && exists(/databases/$(database)/documents/caregiver_links/$(request.resource.data.pendingLinkId))
+          && get(/databases/$(database)/documents/caregiver_links/$(request.resource.data.pendingLinkId)).data.status == 'pending'
+          && get(/databases/$(database)/documents/caregiver_links/$(request.resource.data.pendingLinkId)).data.caregiverEmail == request.auth.token.email
+          && request.resource.data.patientId == get(/databases/$(database)/documents/caregiver_links/$(request.resource.data.pendingLinkId)).data.patientId
+          && request.resource.data.consent == get(/databases/$(database)/documents/caregiver_links/$(request.resource.data.pendingLinkId)).data.consent
+          && request.resource.data.acceptedAt == request.time)
+      );
+      allow update: if signedIn() && (
+        (resource.data.patientId == uid()
+          && changedKeys().hasOnly(['status', 'consent', 'caregiverName', 'updatedAt']))
+        || (request.auth.token.email != null
+            && resource.data.get('caregiverEmail', '') == request.auth.token.email
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'active'
+            && request.resource.data.caregiverUid == uid()
+            && changedKeys().hasOnly(['status', 'caregiverUid', 'caregiverName', 'acceptedAt']))
+      );
+      allow delete: if signedIn() && resource.data.patientId == uid();
     }
 
     // Everything else (incl. alert_cooldowns, push_receipts and legacy

@@ -526,6 +526,18 @@ function buildJournal({ journals, period, fmt, gaps, excerptChars }) {
   }
   for (const j of list.slice(0, MAX_LISTED_JOURNALS)) {
     const text = excerpt(j.data.text, excerptChars);
+    if (j.data.source === 'cbt_reframe') {
+      const dist = j.data.distortion ? ` [${j.data.distortion}]` : '';
+      const shift = (typeof j.data.intensityBefore === 'number' && typeof j.data.intensityAfter === 'number')
+        ? ` (distress ${j.data.intensityBefore}->${j.data.intensityAfter})`
+        : '';
+      const reframed = excerpt(j.data.reframedThought, excerptChars);
+      items.push({
+        text: `CBT Reframe (${fmt(j.at)})${dist}${shift}: "${text}"${reframed ? ` -> "${reframed}"` : ''}`,
+        source: src('journal_entries', j.id, 'text', j.at),
+      });
+      continue;
+    }
     const dur = isIntIn(j.data.durationSeconds, 1, 86400) ? `, ${Math.max(1, Math.round(j.data.durationSeconds / 60))} min voice note` : '';
     items.push({
       text: text ? `Journal (${fmt(j.at)}${dur}): "${text}"` : `Journal entry (${fmt(j.at)}${dur}) without a text note.`,

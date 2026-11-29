@@ -28,6 +28,7 @@ const { createTriggerRunner } = require('./triggerRunner');
 const { buildListenerSpecs } = require('./listenerSpecs');
 const { createFirestoreStateStore } = require('./runnerState');
 const { sweepOrphanedAccounts } = require('./orphanSweep');
+const { sweepUnacknowledgedCrises } = require('./crisisEscalationSweep');
 
 function intEnv(env, name) {
   const raw = env[name];
@@ -99,6 +100,7 @@ function setupFunctionsRunner(app, { env = process.env } = {}) {
   const enabled = env.FUNCTIONS_RUNNER_ENABLED !== 'false' && env.NODE_ENV !== 'test';
   let built = null;
   let sweepTimer = null;
+  let slaTimer = null;
   let lastSweep = null;
   const disabledReason = !enabled ? 'FUNCTIONS_RUNNER_ENABLED=false' : (!admin || !core ? 'no Firebase credentials' : null);
 
@@ -159,6 +161,15 @@ function setupFunctionsRunner(app, { env = process.env } = {}) {
       sweepTimer = setInterval(tick, sweepHours * 3600 * 1000);
       if (sweepTimer.unref) sweepTimer.unref();
     }
+    const slaTick = () => sweepUnacknowledgedCrises({
+      db: core.deps.db,
+      Timestamp: admin.firestore.Timestamp,
+      FieldValue: admin.firestore.FieldValue,
+      sendPushToUser: core.push.sendPushToUser,
+      logger,
+    }).catch((err) => logger.warn('crisis SLA sweep error', { error: err.message }));
+    slaTimer = setInterval(slaTick, 60 * 1000);
+    if (slaTimer.unref) slaTimer.unref();
   } else {
     logger.warn(`trigger runner disabled (${disabledReason}): no vital/crisis checks, no pushes from this server`);
   }
@@ -187,6 +198,7 @@ function setupFunctionsRunner(app, { env = process.env } = {}) {
     },
     async stop() {
       if (sweepTimer) clearInterval(sweepTimer);
+      if (slaTimer) clearInterval(slaTimer);
       if (built) await built.runner.stop();
     },
   };

@@ -192,6 +192,21 @@ class _AlertCard extends StatelessWidget {
             timestamp == null ? 'Time pending sync' : '${_relative(timestamp)} (${_absolute(timestamp)})',
             style: TextStyle(color: AppColors.ink.withValues(alpha: 0.7), fontSize: 12),
           ),
+          if (alert['escalatedAt'] != null && !acknowledged) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.riskRed.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppTheme.riskRed),
+              ),
+              child: Text(
+                'ESCALATED (SLA > 5 min) — Caregiver / Admin Notified',
+                style: TextStyle(color: AppTheme.riskRed, fontSize: 11, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
           if (acknowledged) ...[
             const SizedBox(height: 4),
             Text(

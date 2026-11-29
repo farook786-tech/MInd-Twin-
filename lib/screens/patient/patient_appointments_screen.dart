@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import '../../models/appointment_v2.dart';
 import '../../services/appointment_service.dart';
+import '../shared/video_call_screen.dart';
 
 // =============================================================================
 // Shared appointment UI helpers (also used by the therapist AppointmentsScreen,
@@ -134,7 +135,16 @@ class _AppointmentJoinButtonState extends State<AppointmentJoinButton> {
       return SizedBox(
         width: double.infinity,
         child: ElevatedButton.icon(
-          onPressed: () => launchMeetingUrl(context, a.meetingUrl!),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VideoCallScreen(
+                appointmentId: a.id,
+                meetingUrl: a.meetingUrl!,
+                peerName: 'Your Therapist',
+              ),
+            ),
+          ),
           icon: const Icon(Icons.videocam),
           label: const Text('Join session'),
           style: ElevatedButton.styleFrom(

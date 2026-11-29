@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import '../../services/emergency_contacts.dart';
 import '../../widgets/emergency_help_sheet.dart';
+import 'nearby_hospitals_screen.dart';
 import 'safety_plan_screen.dart';
 
 /// Crisis resources for patients in India (Tele-MANAS, 112), with other
@@ -40,6 +41,31 @@ class SafetyResourcesScreen extends StatelessWidget {
                       number: n,
                       prominent: n != EmergencyContacts.teleManasTollFree,
                     )),
+              ],
+            ),
+          ),
+          AppCard(
+            margin: const EdgeInsets.only(bottom: 12),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NearbyHospitalsScreen()),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.local_hospital_rounded, color: AppTheme.riskRed),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _CardTitle('Nearest emergency hospitals'),
+                      const SizedBox(height: 4),
+                      Text('Find hospitals & clinics near your live GPS location.',
+                          style: TextStyle(color: AppColors.ink70)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: AppColors.ink54),
               ],
             ),
           ),

@@ -7,6 +7,8 @@ import '../../services/auth_service.dart';
 import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 import '../../utils/export_storage.dart';
+import '../../widgets/caregiver_consent_section.dart';
+import '../caregiver/caregiver_home_screen.dart';
 
 class EthicsControlScreen extends StatefulWidget {
   const EthicsControlScreen({super.key});
@@ -184,6 +186,21 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
             Text(
               'Data Sharing Preferences',
               style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+
+            const CaregiverConsentSection(),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CaregiverHomeScreen()),
+                ),
+                icon: const Icon(Icons.family_restroom_rounded),
+                label: const Text('Open Caregiver Companion View'),
+              ),
             ),
             const SizedBox(height: 16),
 

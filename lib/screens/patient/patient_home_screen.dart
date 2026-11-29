@@ -18,6 +18,7 @@ import '../shared/profile_screen.dart';
 import 'cssrs_screener_screen.dart';
 import 'daily_checkin_screen.dart';
 import 'ethics_control_screen.dart';
+import 'medications_screen.dart';
 import 'my_twin_screen.dart';
 import 'patient_ai_chat_screen.dart';
 import 'patient_appointments_screen.dart';
@@ -742,6 +743,17 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const SafetyResourcesScreen()),
+            );
+          },
+        ),
+        const SizedBox(width: 8),
+        item(
+          emoji: '💊',
+          label: 'Meds',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MedicationsScreen()),
             );
           },
         ),
