@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme/app_theme.dart';
 import '../services/auth_service.dart';
@@ -80,6 +81,15 @@ class CaregiverConsentSection extends StatelessWidget {
                               label: Text(link.status.toUpperCase(), style: const TextStyle(fontSize: 10)),
                               visualDensity: VisualDensity.compact,
                             ),
+                            if (link.status == 'pending')
+                              IconButton(
+                                icon: Icon(Icons.email_outlined, color: AppTheme.accentCyan, size: 20),
+                                tooltip: 'Send invite email',
+                                onPressed: () => _openInviteEmail(
+                                  caregiverEmail: link.caregiverEmail,
+                                  patientName: link.patientName,
+                                ),
+                              ),
                             IconButton(
                               icon: Icon(Icons.delete_outline, color: AppTheme.riskRed, size: 20),
                               tooltip: 'Revoke access',
@@ -202,6 +212,10 @@ class CaregiverConsentSection extends StatelessWidget {
                   ),
                 );
                 if (ctx.mounted) Navigator.pop(ctx);
+                await _openInviteEmail(
+                  caregiverEmail: email,
+                  patientName: AuthService().getCurrentUser()?['name']?.toString() ?? 'Your family member',
+                );
               },
               child: const Text('Send Invite'),
             ),
@@ -209,5 +223,21 @@ class CaregiverConsentSection extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openInviteEmail({
+    required String caregiverEmail,
+    required String patientName,
+  }) async {
+    final subject = Uri.encodeComponent('MindTwin Caregiver Invitation from $patientName');
+    final body = Uri.encodeComponent(
+      'Hi,\n\n$patientName has invited you as a trusted Caregiver on MindTwin.\n\n'
+      'To accept:\n'
+      '1. Open the MindTwin app and sign in with this email ($caregiverEmail).\n'
+      '2. Go to Privacy -> Open Caregiver Companion View.\n'
+      '3. Tap "Accept Caregiver Access".\n',
+    );
+    final uri = Uri.parse('mailto:$caregiverEmail?subject=$subject&body=$body');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }
