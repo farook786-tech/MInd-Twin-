@@ -15,6 +15,7 @@ describe('sweepUnacknowledgedCrises', () => {
         title: 'SOS',
         acknowledged: false,
         severity: 'critical',
+        timestamp: 100000,
       }),
       ref: {
         update: async (payload) => {
@@ -37,12 +38,8 @@ describe('sweepUnacknowledgedCrises', () => {
         if (name === 'crisis_events') {
           return {
             where: () => ({
-              where: () => ({
-                where: () => ({
-                  limit: () => ({
-                    get: async () => ({ size: 1, docs: [fakeDoc] }),
-                  }),
-                }),
+              limit: () => ({
+                get: async () => ({ size: 1, docs: [fakeDoc] }),
               }),
             }),
           };

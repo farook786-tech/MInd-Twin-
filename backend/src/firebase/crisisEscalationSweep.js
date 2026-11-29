@@ -19,19 +19,22 @@ async function sweepUnacknowledgedCrises({
   slaMs = DEFAULT_SLA_MS,
   nowMs = Date.now(),
 }) {
-  const cutoff = Timestamp.fromMillis(nowMs - slaMs);
+  const cutoffMs = nowMs - slaMs;
   const snap = await db()
     .collection('crisis_events')
     .where('acknowledged', '==', false)
-    .where('severity', '==', 'critical')
-    .where('timestamp', '<=', cutoff)
-    .limit(25)
+    .limit(100)
     .get();
 
   let escalated = 0;
   for (const doc of snap.docs) {
     const data = doc.data() || {};
     if (data.escalatedAt) continue;
+    if (data.severity !== 'critical') continue;
+    const tsMs = data.timestamp && typeof data.timestamp.toMillis === 'function'
+      ? data.timestamp.toMillis()
+      : (typeof data.timestamp === 'number' ? data.timestamp : null);
+    if (tsMs === null || tsMs > cutoffMs) continue;
 
     await doc.ref.update({
       escalatedAt: FieldValue.serverTimestamp(),
