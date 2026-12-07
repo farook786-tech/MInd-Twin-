@@ -12,12 +12,13 @@ class RoleSelectionScreen extends StatelessWidget {
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.55),
+            radius: 1.25,
             colors: [
+              AppTheme.primaryIndigo.withValues(alpha: 0.22),
+              AppTheme.accentCyan.withValues(alpha: 0.08),
               AppTheme.backgroundDark,
-              AppTheme.backgroundDark.withValues(alpha: 0.8),
             ],
           ),
         ),
@@ -25,52 +26,78 @@ class RoleSelectionScreen extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight - 24),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Logo
+                      // Brand Hero Logo
                       Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppTheme.primaryIndigo,
-                        AppTheme.primaryIndigo.withValues(alpha: 0.7),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(25),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      '🧠',
-                      style: TextStyle(fontSize: 50),
-                    ),
-                  ),
-                ),
-                      const SizedBox(height: 24),
-                
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppTheme.primaryIndigo,
+                              AppTheme.accentCyan,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(28),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.primaryIndigo.withValues(alpha: 0.35),
+                              blurRadius: 28,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Text('🧠', style: TextStyle(fontSize: 48)),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryIndigo.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppTheme.primaryIndigo.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          'REAL-TIME CLINICAL CARE',
+                          style: TextStyle(
+                            color: AppTheme.primaryIndigo,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       Text(
-                  'MindTwin',
-                  style: TextStyle(
-                    color: AppColors.ink,
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                      const SizedBox(height: 12),
+                        'MindTwin',
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 38,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
-                  'AI Digital Twin Mental Health Platform',
-                  style: TextStyle(
-                    color: AppColors.ink.withValues(alpha: 0.7),
-                    fontSize: 16,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                      const SizedBox(height: 48),
+                        'AI Digital Twin Mental Health Platform',
+                        style: TextStyle(
+                          color: AppColors.ink.withValues(alpha: 0.72),
+                          fontSize: 15,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 40),
                 
                       // Role Selection Title
                       Text(

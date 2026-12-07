@@ -69,29 +69,29 @@ class AppPalette {
     required this.info,
   });
 
-  /// Calm "night clinic" palette (dark theme).
+  /// Modern "Midnight Aurora" clinical palette (dark theme).
   static const AppPalette dark = AppPalette(
     brightness: Brightness.dark,
-    background: Color(0xFF0B1220),
-    surface: Color(0xFF111A2B),
-    surfaceCard: Color(0xFF16213A),
-    surfaceLight: Color(0xFF22304A),
-    outline: Color(0xFF2C3B57),
-    primary: Color(0xFF5EEAD4), // teal-300, ~13:1 on background
+    background: Color(0xFF070B14),
+    surface: Color(0xFF0F172A),
+    surfaceCard: Color(0xFF152038),
+    surfaceLight: Color(0xFF1E2D4A),
+    outline: Color(0xFF2B3C5E),
+    primary: Color(0xFF2DD4BF), // vibrant clinical teal
     onPrimary: Color(0xFF042F2E),
     teal: Color(0xFF34D399),
     violet: Color(0xFFA78BFA),
-    blue: Color(0xFF7DB4FB),
-    ink: Color(0xFFF1F5F9),
+    blue: Color(0xFF38BDF8),
+    ink: Color(0xFFF8FAFC),
     textPrimary: Color(0xFFE2E8F0),
-    textSecondary: Color(0xFFB4C0D3),
-    textMuted: Color(0xFF8A9AB2),
+    textSecondary: Color(0xFFB4C2D6),
+    textMuted: Color(0xFF8B9CB6),
     critical: Color(0xFFF87171),
     high: Color(0xFFFB923C),
     moderate: Color(0xFFFBBF24),
     low: Color(0xFFA3E635),
     none: Color(0xFF34D399),
-    info: Color(0xFF7DB4FB),
+    info: Color(0xFF38BDF8),
   );
 
   /// Clean clinical light palette.

@@ -10,6 +10,7 @@ import '../../models/appointment_v2.dart';
 import '../../services/appointment_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/clinical_scoring.dart';
+import '../../services/emergency_contacts.dart';
 import '../../services/sos_launch_bridge.dart';
 import '../../services/sos_reporter.dart';
 import '../../widgets/emergency_help_sheet.dart';
@@ -327,19 +328,65 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
         _toDateTime(userData?['lastCheckInDate']);
     final latestRiskScore = _toDouble(userData?['latestRiskScore']);
 
-    return AppCard(
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.primaryIndigo.withValues(alpha: 0.22),
+            AppTheme.cardDark,
+            AppTheme.accentCyan.withValues(alpha: 0.12),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.primaryIndigo.withValues(alpha: 0.35),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$greeting, $name',
-            style: TextStyle(
-              color: AppColors.ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$greeting, $name',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.safeGreen.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.safeGreen.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, size: 8, color: AppTheme.safeGreen),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Live Care',
+                      style: TextStyle(
+                        color: AppTheme.safeGreen,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             _allyMessage(
               patientName: name,
@@ -352,6 +399,23 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
               fontWeight: FontWeight.w500,
               height: 1.35,
             ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                avatar: Icon(Icons.call_rounded, size: 16, color: AppTheme.safeGreen),
+                label: const Text('Call Helpline 14416'),
+                onPressed: () => EmergencyContacts.call('14416'),
+              ),
+              ActionChip(
+                avatar: Icon(Icons.local_hospital_rounded, size: 16, color: AppTheme.riskRed),
+                label: const Text('Emergency 112'),
+                onPressed: () => EmergencyContacts.call('112'),
+              ),
+            ],
           ),
         ],
       ),
@@ -535,7 +599,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            '$progress% of your 7-day goal',
+            '${progress.round()}% of your 7-day goal',
             style: TextStyle(
               color: AppColors.ink.withValues(alpha: 0.75),
               fontSize: 12,
@@ -1086,7 +1150,21 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppTheme.cardDark,
-        title: const Text('🧠 MindTwin'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [AppTheme.primaryIndigo, AppTheme.accentCyan]),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text('🧠', style: TextStyle(fontSize: 16)),
+            ),
+            const SizedBox(width: 10),
+            const Text('MindTwin', style: TextStyle(fontWeight: FontWeight.w800)),
+          ],
+        ),
         actions: [
           IconButton(
             icon: Icon(Icons.sos, color: AppTheme.riskRed),

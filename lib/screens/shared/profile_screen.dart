@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
+import '../../services/emergency_contacts.dart';
 import '../auth/join_therapist_dialog.dart';
 
 /// Shared profile screen for both patient and therapist roles.
@@ -20,6 +21,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
   bool _saving = false;
   bool _isTherapist = false;
   String? _email;
@@ -38,7 +40,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _isTherapist = AuthService().currentRole == 'therapist';
     _nameController.text = user?['name']?.toString() ?? '';
     _email = user?['email']?.toString();
+    _loadUserExtra();
     if (!_isTherapist) _loadConsent();
+  }
+
+  Future<void> _loadUserExtra() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      final snap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final phone = snap.data()?['phone']?.toString() ?? '';
+      if (mounted && phone.isNotEmpty) {
+        _phoneController.text = phone;
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadConsent() async {
@@ -97,6 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -109,6 +125,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     setState(() => _saving = true);
     final updated = await AuthService().updateDisplayName(name);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final phone = _phoneController.text.trim();
+    if (uid != null && phone.length <= 32) {
+      try {
+        await FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'phone': phone.isEmpty ? null : phone,
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
     setState(() => _saving = false);
 
     if (!mounted) return;
@@ -127,6 +152,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (therapistName != null) {
       _showSnack('You are now linked to $therapistName.');
     }
+  }
+
+  Future<void> _showChangePasswordDialog() async {
+    final passCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Text('Update Password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'New password (min 8 chars)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Confirm new password'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final p = passCtrl.text;
+              if (p.length < 8 || p != confirmCtrl.text) {
+                _showSnack('Passwords must match and be at least 8 characters.');
+                return;
+              }
+              try {
+                await FirebaseAuth.instance.currentUser?.updatePassword(p);
+                if (ctx.mounted) Navigator.pop(ctx);
+                _showSnack('Password updated successfully.');
+              } on FirebaseAuthException catch (e) {
+                if (ctx.mounted) Navigator.pop(ctx);
+                _showSnack(
+                  e.code == 'requires-recent-login'
+                      ? 'For security, sign out and back in before changing password.'
+                      : (e.message ?? 'Could not update password.'),
+                );
+              }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showSnack(String message) {
@@ -180,6 +258,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               prefixIcon: Icon(Icons.badge_outlined),
             ),
           ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phoneController,
+            maxLength: 32,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: 'Mobile number (for urgent calls)',
+              hintText: '+919876543210',
+              prefixIcon: const Icon(Icons.phone_outlined),
+              suffixIcon: IconButton(
+                icon: Icon(Icons.call, color: AppTheme.safeGreen),
+                tooltip: 'Dial number',
+                onPressed: () {
+                  final p = _phoneController.text.trim();
+                  if (p.isNotEmpty) EmergencyContacts.call(p);
+                },
+              ),
+            ),
+          ),
           if (_email != null && _email!.isNotEmpty) ...[
             const SizedBox(height: 12),
             ListTile(
@@ -202,6 +299,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 : const Icon(Icons.check_rounded),
             label: Text(_saving ? 'Saving…' : 'Save changes'),
             style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _saving ? null : _showChangePasswordDialog,
+            icon: const Icon(Icons.lock_reset_rounded),
+            label: const Text('Update Password'),
+            style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
           ),
